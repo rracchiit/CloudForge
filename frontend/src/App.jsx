@@ -183,9 +183,25 @@ function App() {
     setDeployResult(null)
 
     // App ID 4 uses port 8104, ID 5 uses 8105, etc.
-    const selectedPort = 8100 + app.id
-    setHostPort(String(selectedPort))
+    const usedPorts = new Set(
+  deployments
+    .filter(d => d.host_port)
+    .map(d => Number(d.host_port))
+)
 
+let selectedPort = 8101
+
+while (usedPorts.has(selectedPort) && selectedPort <= 65535) {
+  selectedPort++
+}
+
+if (selectedPort > 65535) {
+  setDeployError('No available host ports.')
+  setDeployStep('Deployment failed.')
+  return
+}
+
+setHostPort(String(selectedPort))
     try {
       // STEP 1: Check for an existing successful clone.
       setDeployStep('Checking cloned repositories...')
