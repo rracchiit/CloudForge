@@ -23,3 +23,17 @@ workspace/
 
 # Node
 node_modules/
+
+# Build outputs
+dist/
+build/
+coverage/
+
+# Python environments and generated files
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+
+# Operating system
+.DS_Store
+Thumbs.db
