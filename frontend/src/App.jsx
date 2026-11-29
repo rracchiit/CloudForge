@@ -178,6 +178,7 @@ function App() {
   }
 
   const deployApplication = async (app) => {
+    setDeployStage(0);
     setDeployingApp(app)
     setDeployStep('Preparing deployment...')
     setDeployStage(0)
@@ -1062,18 +1063,7 @@ setHostPort(String(selectedPort))
                 'Building Docker image...',
                 `Starting container on port ${hostPort}...`,
               ].map((step, index) => {
-                const complete =
-                  deployResult ||
-                  (
-                    (index === 0 && deployStep !== 'Preparing deployment...' &&
-                      deployStep !== 'Checking cloned repositories...' &&
-                      deployStep !== 'Cloning GitHub repository...') ||
-                    (index === 1 && deployStep.startsWith('Starting container')) ||
-                    (index === 2 && deployResult)
-                  )
-
-                const failed = !!deployError
-
+                
                 return (
                   <div key={step} className="flex items-center gap-3">
                     {complete ? (
