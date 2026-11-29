@@ -76,6 +76,13 @@ jobs:
           test -f package.json && echo "package.json FOUND"
           test -f package-lock.json && echo "package-lock.json FOUND"
 
+      - name: Check Node and npm versions
+        run: |
+          node --version
+          npm --version
+          npm config get package-lock
+          npm config get package-lock-only
+
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
@@ -100,4 +107,3 @@ jobs:
 
       - name: Build frontend Docker image
         run: docker build -t cloudforge-frontend:ci ./frontend
-      
