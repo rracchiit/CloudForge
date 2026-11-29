@@ -180,9 +180,9 @@ function App() {
   const deployApplication = async (app) => {
     setDeployingApp(app)
     setDeployStep('Preparing deployment...')
+    setDeployStage(0)
     setDeployError('')
     setDeployResult(null)
-
     // App ID 4 uses port 8104, ID 5 uses 8105, etc.
     const usedPorts = new Set(
   deployments
