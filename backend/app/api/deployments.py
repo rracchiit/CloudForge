@@ -19,6 +19,7 @@ from app.services.docker_service import (
     restart_docker_container,
     get_container_status,
     get_container_logs,
+    get_container_metrics,
 )
 
 from app.services.dockerfile_generator import generate_dockerfile
@@ -103,7 +104,10 @@ def build_application(
     )
 
     if clone is None:
-        raise HTTPException(404, "No matching cloned repository found.")
+        raise HTTPException(
+            404,
+            "No matching cloned repository found."
+        )
 
     project_root = Path(__file__).resolve().parents[3]
     workspace_dir = (project_root / "workspace").resolve()
@@ -124,7 +128,6 @@ def build_application(
         generation_result = generate_dockerfile(
             str(repository_path)
         )
-
     except ValueError as error:
         raise HTTPException(400, str(error))
 
@@ -151,7 +154,10 @@ def build_application(
     except Exception:
         db.rollback()
         logger.exception("Could not create deployment record")
-        raise HTTPException(500, "Could not create deployment record.")
+        raise HTTPException(
+            500,
+            "Could not create deployment record."
+        )
 
     try:
         result = build_docker_image(
@@ -194,7 +200,9 @@ def build_application(
             db.commit()
         except Exception:
             db.rollback()
-            logger.exception("Could not save failed deployment status")
+            logger.exception(
+                "Could not save failed deployment status"
+            )
 
         raise HTTPException(
             500,
@@ -224,7 +232,9 @@ def start_deployment(
 
     if deployment.container_id:
         try:
-            current = get_container_status(deployment.container_id)
+            current = get_container_status(
+                deployment.container_id
+            )
 
             if current["status"] == "running":
                 raise HTTPException(
@@ -286,7 +296,9 @@ def stop_deployment(
         raise HTTPException(400, "Deployment has no container.")
 
     try:
-        result = stop_docker_container(deployment.container_id)
+        result = stop_docker_container(
+            deployment.container_id
+        )
 
         deployment.status = result["status"]
         db.commit()
@@ -321,7 +333,9 @@ def restart_deployment(
         raise HTTPException(400, "Deployment has no container.")
 
     try:
-        result = restart_docker_container(deployment.container_id)
+        result = restart_docker_container(
+            deployment.container_id
+        )
 
         deployment.status = result["status"].upper()
         db.commit()
@@ -339,7 +353,6 @@ def restart_deployment(
 # --------------------------------------------------
 # DEPLOYMENT STATUS
 # --------------------------------------------------
-
 
 @router.get("/{deployment_id}/status")
 def deployment_status(
@@ -361,7 +374,9 @@ def deployment_status(
         }
 
     try:
-        result = get_container_status(deployment.container_id)
+        result = get_container_status(
+            deployment.container_id
+        )
 
         deployment.status = result["status"].upper()
         db.commit()
@@ -413,7 +428,53 @@ def deployment_logs(
         raise HTTPException(400, "Deployment has no container.")
 
     try:
-        return get_container_logs(deployment.container_id)
+        return get_container_logs(
+            deployment.container_id
+        )
 
     except RuntimeError as error:
+        raise HTTPException(500, str(error))
+
+
+# --------------------------------------------------
+# DEPLOYMENT RESOURCE METRICS
+# --------------------------------------------------
+
+@router.get("/{deployment_id}/metrics")
+def deployment_metrics(
+    deployment_id: int,
+    db: Session = Depends(get_db),
+):
+    deployment = db.query(Deployment).filter(
+        Deployment.id == deployment_id
+    ).first()
+
+    if deployment is None:
+        raise HTTPException(404, "Deployment not found.")
+
+    if not deployment.container_id:
+        raise HTTPException(
+            400,
+            "Deployment has no container.",
+        )
+
+    try:
+        metrics = get_container_metrics(
+            deployment.container_id
+        )
+
+        return {
+            "deployment_id": deployment.id,
+            **metrics,
+        }
+
+    except RuntimeError as error:
+        if str(error) == "Container not found.":
+            deployment.status = "MISSING"
+            db.commit()
+            raise HTTPException(404, str(error))
+
+        if str(error).startswith("Container is not running"):
+            raise HTTPException(409, str(error))
+
         raise HTTPException(500, str(error))
