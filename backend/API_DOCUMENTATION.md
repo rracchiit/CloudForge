@@ -240,3 +240,10 @@ Health check:
 
 `http://127.0.0.1:8000/health`
 
+## 7. Running Backend Tests
+
+Run the tests from the backend directory:
+
+```bash
+pytest
+
