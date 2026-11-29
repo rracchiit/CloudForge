@@ -53,27 +53,41 @@ function App() {
   const [deploymentsLoading, setDeploymentsLoading] = useState(false)
   const [deploymentsError, setDeploymentsError] = useState('')
 
-  const loadApps = async () => {
-    setLoading(true)
-    setError('')
+ const loadApps = async () => {
+  setLoading(true)
+  setError('')
 
-    try {
-      const response = await axios.get(`${API}/apps`)
-      setApps(response.data)
-    } catch (err) {
-      console.error(err)
-      setError('Could not connect to CloudForge API.')
-    } finally {
-      setLoading(false)
-    }
+  try {
+    const response = await axios.get(`${API}/apps`)
+
+    const appData = Array.isArray(response.data)
+      ? response.data
+      : Array.isArray(response.data?.apps)
+        ? response.data.apps
+        : []
+
+    setApps(appData)
+  } catch (err) {
+    console.error('Failed to load applications:', err)
+    setError('Could not connect to CloudForge API.')
+    setApps([])
+  } finally {
+    setLoading(false)
   }
+}
 
   const loadDeployments = async () => {
     try {
       setDeploymentsLoading(true)
       setDeploymentsError('')
       const response = await axios.get(`${API}/deployments/`)
-      setDeployments(response.data)
+      setDeployments(
+        Array.isArray(response.data)
+          ? response.data
+          : Array.isArray(response.data?.deployments)
+            ? response.data.deployments
+            : []
+      )
     } catch (err) {
       console.error('Failed to load deployments:', err)
       setDeploymentsError('Failed to load deployments.')
@@ -440,6 +454,103 @@ function App() {
               )
             })}
           </div>
+          {active === 'Dashboard' && (
+  <div className="mb-8 grid gap-4 lg:grid-cols-2">
+
+    {/* RECENT DEPLOYMENTS */}
+    <section className="rounded-xl border border-white/[0.07] bg-[#111114] p-5">
+      <div className="mb-5 flex items-center justify-between">
+        <div>
+          <h3 className="text-sm font-semibold">Recent deployments</h3>
+          <p className="mt-1 text-xs text-zinc-500">
+            Latest CloudForge deployment activity
+          </p>
+        </div>
+
+        <button
+          onClick={() => setActive('Deployments')}
+          className="text-xs text-violet-400 hover:text-violet-300"
+        >
+          View all
+        </button>
+      </div>
+
+      {deployments.length === 0 ? (
+        <div className="py-8 text-center text-sm text-zinc-500">
+          No deployments yet.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {deployments.slice(0, 4).map(deployment => {
+            const status = deployment.status?.toUpperCase() || 'UNKNOWN'
+
+            return (
+              <div
+                key={deployment.id}
+                className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] p-3"
+              >
+                <div>
+                  <p className="text-sm font-medium">
+                    {deployment.owner}/{deployment.repo}
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Deployment #{deployment.id} · {deployment.branch}
+                  </p>
+                </div>
+
+                <span
+                  className={`text-xs ${
+                    status === 'RUNNING'
+                      ? 'text-emerald-400'
+                      : status === 'FAILED'
+                        ? 'text-red-400'
+                        : 'text-zinc-400'
+                  }`}
+                >
+                  {status}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </section>
+
+    {/* QUICK ACTIONS */}
+    <section className="rounded-xl border border-white/[0.07] bg-[#111114] p-5">
+      <h3 className="text-sm font-semibold">Quick actions</h3>
+
+      <p className="mt-1 text-xs text-zinc-500">
+        Common CloudForge operations
+      </p>
+
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <button
+          onClick={() => setShowModal(true)}
+          className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4 text-left hover:bg-white/[0.05]"
+        >
+          <Plus size={18} className="mb-3 text-violet-400" />
+          <p className="text-sm font-medium">New application</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Connect a GitHub repository
+          </p>
+        </button>
+
+        <button
+          onClick={() => setActive('Containers')}
+          className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4 text-left hover:bg-white/[0.05]"
+        >
+          <Container size={18} className="mb-3 text-violet-400" />
+          <p className="text-sm font-medium">Containers</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Manage deployed workloads
+          </p>
+        </button>
+      </div>
+    </section>
+
+  </div>
+)}
 
           {/* DEPLOYMENTS PAGE */}
           {active === 'Deployments' && (
@@ -491,10 +602,238 @@ function App() {
               )}
             </section>
           )}
+          {/* CONTAINERS PAGE */}
+{active === 'Containers' && (
+  <section className="rounded-xl border border-white/[0.07] bg-[#111114] p-5">
+    <div className="mb-6 flex items-center justify-between">
+      <div>
+        <h3 className="text-sm font-semibold">Containers</h3>
+        <p className="mt-1 text-xs text-zinc-500">
+          Manage Docker workloads deployed through CloudForge
+        </p>
+      </div>
 
+      <button
+        onClick={loadDeployments}
+        className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-400 hover:bg-white/5"
+      >
+        <RefreshCw size={14} />
+        Refresh
+      </button>
+    </div>
+
+    {deploymentsLoading ? (
+      <div className="py-12 text-center text-sm text-zinc-500">
+        Loading containers...
+      </div>
+    ) : deploymentsError ? (
+      <div className="py-12 text-center text-sm text-red-400">
+        {deploymentsError}
+      </div>
+    ) : deployments.filter(d => d.container_id).length === 0 ? (
+      <div className="py-12 text-center">
+        <Container size={30} className="mx-auto mb-3 text-zinc-600" />
+        <p className="text-sm font-medium">No containers found</p>
+        <p className="mt-1 text-xs text-zinc-500">
+          Deploy an application to create a container.
+        </p>
+      </div>
+    ) : (
+      <div className="space-y-3">
+        {deployments
+          .filter(deployment => deployment.container_id)
+          .map(deployment => {
+            const status = deployment.status?.toUpperCase() || 'UNKNOWN'
+            const running = status === 'RUNNING'
+
+            return (
+              <div
+                key={deployment.id}
+                className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-500/10">
+                      <Container size={18} className="text-violet-400" />
+                    </div>
+
+                    <div>
+                      <p className="text-sm font-medium">
+                        {deployment.owner}/{deployment.repo}
+                      </p>
+
+                      <p className="mt-1 font-mono text-xs text-zinc-500">
+                        {deployment.container_id.slice(0, 12)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[10px] ${
+                      running
+                        ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
+                        : 'border-white/10 bg-white/5 text-zinc-400'
+                    }`}
+                  >
+                    {status}
+                  </span>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-5 text-xs text-zinc-500">
+                  <span>Host port: {deployment.host_port ?? '—'}</span>
+                  <span>Container port: {deployment.container_port ?? '—'}</span>
+                  <span>Branch: {deployment.branch}</span>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {running ? (
+                    <button
+                      onClick={() => stopDeployment(deployment.id)}
+                      className="rounded-lg border border-white/10 px-3 py-2 text-xs hover:bg-white/5"
+                    >
+                      Stop
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => restartDeployment(deployment.id)}
+                      className="rounded-lg bg-violet-600 px-3 py-2 text-xs font-medium hover:bg-violet-500"
+                    >
+                      Restart
+                    </button>
+                  )}
+
+                  <button
+                    onClick={() => openDeploymentLogs(deployment.id)}
+                    className="rounded-lg border border-white/10 px-3 py-2 text-xs hover:bg-white/5"
+                  >
+                    View logs
+                  </button>
+
+                  <button
+                    onClick={() => refreshDeploymentStatus(deployment.id)}
+                    className="rounded-lg border border-white/10 px-3 py-2 text-xs hover:bg-white/5"
+                  >
+                    Refresh status
+                  </button>
+
+                  {running && deployment.deployment_url && (
+                    <a
+                      href={deployment.deployment_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs hover:bg-white/5"
+                    >
+                      Open app
+                      <ExternalLink size={12} />
+                    </a>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+      </div>
+    )}
+  </section>
+)}
+{/* SETTINGS PAGE */}
+{active === 'Settings' && (
+  <div className="space-y-4">
+
+    <section className="rounded-xl border border-white/[0.07] bg-[#111114] p-5">
+      <h3 className="text-sm font-semibold">General</h3>
+      <p className="mt-1 text-xs text-zinc-500">
+        CloudForge workspace configuration
+      </p>
+
+      <div className="mt-5 divide-y divide-white/[0.07]">
+        <div className="flex items-center justify-between py-4">
+          <div>
+            <p className="text-sm font-medium">Workspace</p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Current CloudForge workspace
+            </p>
+          </div>
+
+          <span className="text-sm text-zinc-400">
+            CloudForge Workspace
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between py-4">
+          <div>
+            <p className="text-sm font-medium">Default branch</p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Default branch used when registering repositories
+            </p>
+          </div>
+
+          <span className="rounded-lg border border-white/10 px-3 py-2 text-xs">
+            main
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <section className="rounded-xl border border-white/[0.07] bg-[#111114] p-5">
+      <h3 className="text-sm font-semibold">API connection</h3>
+
+      <p className="mt-1 text-xs text-zinc-500">
+        Backend service used by the CloudForge dashboard
+      </p>
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
+        <div>
+          <p className="text-sm font-medium">CloudForge API</p>
+          <p className="mt-1 font-mono text-xs text-zinc-500">
+            {API}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span
+            className={`h-2 w-2 rounded-full ${
+              error ? 'bg-red-400' : 'bg-emerald-400'
+            }`}
+          />
+
+          <span
+            className={`text-xs ${
+              error ? 'text-red-400' : 'text-emerald-400'
+            }`}
+          >
+            {error ? 'Disconnected' : 'Connected'}
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <section className="rounded-xl border border-white/[0.07] bg-[#111114] p-5">
+      <h3 className="text-sm font-semibold">Infrastructure</h3>
+
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
+          <Server size={18} className="mb-3 text-violet-400" />
+          <p className="text-sm font-medium">Docker</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Container runtime
+          </p>
+        </div>
+
+        <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
+          <GitBranch size={18} className="mb-3 text-violet-400" />
+          <p className="text-sm font-medium">GitHub</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Source control integration
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+)}
           {/* APPLICATION LIST */}
-          {active !== 'Deployments' && (
-          <section className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#111114]">
+          {active === 'Applications' && (
+            <section className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#111114]">
 
             <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
               <div>
