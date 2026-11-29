@@ -43,6 +43,7 @@ function App() {
 
   const [deployingApp, setDeployingApp] = useState(null)
   const [deployStep, setDeployStep] = useState('')
+  const [deployStage, setDeployStage] = useState(0)
   const [deployError, setDeployError] = useState('')
   const [deployResult, setDeployResult] = useState(null)
   const [deployHistory, setDeployHistory] = useState({})
