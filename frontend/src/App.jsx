@@ -43,6 +43,7 @@ function App() {
 
   const [deployingApp, setDeployingApp] = useState(null)
   const [deployStep, setDeployStep] = useState('')
+  const [deployStage, setDeployStage] = useState(0)
   const [deployError, setDeployError] = useState('')
   const [deployResult, setDeployResult] = useState(null)
   const [deployHistory, setDeployHistory] = useState({})
@@ -53,27 +54,41 @@ function App() {
   const [deploymentsLoading, setDeploymentsLoading] = useState(false)
   const [deploymentsError, setDeploymentsError] = useState('')
 
-  const loadApps = async () => {
-    setLoading(true)
-    setError('')
+ const loadApps = async () => {
+  setLoading(true)
+  setError('')
 
-    try {
-      const response = await axios.get(`${API}/apps`)
-      setApps(response.data)
-    } catch (err) {
-      console.error(err)
-      setError('Could not connect to CloudForge API.')
-    } finally {
-      setLoading(false)
-    }
+  try {
+    const response = await axios.get(`${API}/apps`)
+
+    const appData = Array.isArray(response.data)
+      ? response.data
+      : Array.isArray(response.data?.apps)
+        ? response.data.apps
+        : []
+
+    setApps(appData)
+  } catch (err) {
+    console.error('Failed to load applications:', err)
+    setError('Could not connect to CloudForge API.')
+    setApps([])
+  } finally {
+    setLoading(false)
   }
+}
 
   const loadDeployments = async () => {
     try {
       setDeploymentsLoading(true)
       setDeploymentsError('')
       const response = await axios.get(`${API}/deployments/`)
-      setDeployments(response.data)
+      setDeployments(
+        Array.isArray(response.data)
+          ? response.data
+          : Array.isArray(response.data?.deployments)
+            ? response.data.deployments
+            : []
+      )
     } catch (err) {
       console.error('Failed to load deployments:', err)
       setDeploymentsError('Failed to load deployments.')
@@ -162,116 +177,140 @@ function App() {
     }
   }
 
-  const deployApplication = async (app) => {
+  
+const deployApplication = async (app) => {
+    // Reset deployment state
     setDeployStage(0);
-    setDeployingApp(app)
-    setDeployStep('Preparing deployment...')
-    setDeployError('')
-    setDeployResult(null)
+    setDeployingApp(app);
+    setDeployStep('Preparing deployment...');
+    setDeployError('');
+    setDeployResult(null);
 
-    // App ID 4 uses port 8104, ID 5 uses 8105, etc.
-    const selectedPort = 8100 + app.id
-    setHostPort(String(selectedPort))
+    // Find an unused application deployment port
+    const usedPorts = new Set(
+        deployments
+            .filter(d => d.host_port)
+            .map(d => Number(d.host_port))
+    );
+
+   let selectedPort = 8101;
+
+while (usedPorts.has(selectedPort) && selectedPort <= 65535) {
+    selectedPort++;
+}
+
+if (selectedPort > 65535) {
+    setDeployError('No available host ports.');
+    setDeployStep('Deployment failed.');
+    return;
+}
+
+    setHostPort(String(selectedPort));
 
     try {
-      // STEP 1: Check for an existing successful clone.
-      setDeployStep('Checking cloned repositories...')
+        // STEP 1: Check whether repository is already cloned
+        setDeployStage(0);
+        setDeployStep('Checking cloned repositories...');
 
-      let cloneExists = false
+        let cloneExists = false;
 
-      try {
-        const clonesResponse = await axios.get(`${API}/github/clones`)
-        const clones = Array.isArray(clonesResponse.data)
-          ? clonesResponse.data
-          : []
+        try {
+            const clonesResponse = await axios.get(
+                `${API}/github/clones`
+            );
 
-        cloneExists = clones.some(clone =>
-          clone.owner === app.owner &&
-          clone.repo === app.repo &&
-          clone.branch === app.branch &&
-          clone.status === 'CLONED'
-        )
-      } catch {
-        // If clone listing fails, attempt the clone endpoint.
-        cloneExists = false
-      }
+            const clones = Array.isArray(clonesResponse.data)
+                ? clonesResponse.data
+                : [];
 
-      // STEP 2: Clone if required.
-      if (!cloneExists) {
-        setDeployStep('Cloning GitHub repository...')
-
-        await axios.post(`${API}/github/clone`, {
-          owner: app.owner,
-          repo: app.repo,
-          branch: app.branch,
-        })
-      }
-
-      // STEP 3: Build Docker image.
-      setDeployStep('Building Docker image...')
-
-      const buildResponse = await axios.post(
-        `${API}/deployments/build`,
-        {
-          application_id: app.id,
+            cloneExists = clones.some(clone =>
+                clone.owner === app.owner &&
+                clone.repo === app.repo &&
+                clone.branch === app.branch &&
+                clone.status === 'CLONED'
+            );
+        } catch {
+            cloneExists = false;
         }
-      )
 
-      const deploymentId = buildResponse.data.deployment_id
+        // Clone only if repository is not already cloned
+        if (!cloneExists) {
+            setDeployStep('Cloning GitHub repository...');
 
-      if (!deploymentId) {
-        throw new Error('Build succeeded but no deployment ID was returned.')
-      }
-
-      // STEP 4: Start Docker container.
-      setDeployStep(`Starting container on port ${selectedPort}...`)
-
-      const startResponse = await axios.post(
-        `${API}/deployments/${deploymentId}/start`,
-        {
-          host_port: selectedPort,
-          container_port: 8000,
+            await axios.post(`${API}/github/clone`, {
+                owner: app.owner,
+                repo: app.repo,
+                branch: app.branch,
+            });
         }
-      )
 
-      const result = {
-        deploymentId,
-        applicationId: app.id,
-        imageName: buildResponse.data.image_name,
-        imageId: buildResponse.data.image_id,
-        containerId: startResponse.data.container_id,
-        url: startResponse.data.deployment_url,
-        status: startResponse.data.status,
-        port: selectedPort,
-      }
+        // STEP 2: Build Docker image
+        setDeployStage(1);
+        setDeployStep('Building Docker image...');
 
-      setDeployResult(result)
+        const buildResponse = await axios.post(
+            `${API}/deployments/build`,
+            {
+                application_id: app.id
+            }
+        );
 
-      setDeployHistory(previous => ({
-        ...previous,
-        [app.id]: result,
-      }))
+        const deploymentId = buildResponse.data.deployment_id;
 
-      setDeployStep('Deployment completed successfully!')
-      await loadDeployments()
+        if (!deploymentId) {
+            throw new Error(
+                'Build succeeded but no deployment ID was returned.'
+            );
+        }
+
+        // STEP 3: Start Docker container
+        setDeployStage(2);
+        setDeployStep(`Starting container on port ${selectedPort}...`);
+
+        const startResponse = await axios.post(
+            `${API}/deployments/${deploymentId}/start`,
+            {
+                host_port: selectedPort,
+                container_port: 8000
+            }
+        );
+
+        // STEP 4: Deployment successful
+        const result = {
+            deploymentId,
+            applicationId: app.id,
+            imageName: buildResponse.data.image_name,
+            imageId: buildResponse.data.image_id,
+            containerId: startResponse.data.container_id,
+            url: startResponse.data.deployment_url,
+            status: startResponse.data.status,
+            port: selectedPort,
+        };
+
+        setDeployResult(result);
+        setDeployHistory(previous => ({
+            ...previous,
+            [app.id]: result
+        }));
+
+        setDeployStage(3);
+        setDeployStep('Deployment completed successfully!');
+
+        await loadDeployments();
 
     } catch (err) {
-      console.error('Deployment error:', err)
+        console.error('Deployment error:', err);
 
-      const detail =
-        err.response?.data?.detail ||
-        err.message ||
-        'Deployment failed. Check backend logs.'
+        const detail = err.response?.data?.detail;
 
-      setDeployError(
-        typeof detail === 'string'
-          ? detail
-          : 'Deployment failed. Check backend logs.'
-      )
+        const errorMessage = Array.isArray(detail)
+            ? detail.map(item => item.msg || JSON.stringify(item)).join(', ')
+            : detail || err.message || 'An unexpected deployment error occurred.';
 
-      setDeployStep('Deployment failed.')
+        setDeployError(errorMessage);
+        setDeployStep('Deployment failed.');
     }
-  }
+};
 
   const runningCount = deployments.filter(
     deployment => deployment.status?.toUpperCase() === 'RUNNING'
@@ -441,6 +480,103 @@ function App() {
               )
             })}
           </div>
+          {active === 'Dashboard' && (
+  <div className="mb-8 grid gap-4 lg:grid-cols-2">
+
+    {/* RECENT DEPLOYMENTS */}
+    <section className="rounded-xl border border-white/[0.07] bg-[#111114] p-5">
+      <div className="mb-5 flex items-center justify-between">
+        <div>
+          <h3 className="text-sm font-semibold">Recent deployments</h3>
+          <p className="mt-1 text-xs text-zinc-500">
+            Latest CloudForge deployment activity
+          </p>
+        </div>
+
+        <button
+          onClick={() => setActive('Deployments')}
+          className="text-xs text-violet-400 hover:text-violet-300"
+        >
+          View all
+        </button>
+      </div>
+
+      {deployments.length === 0 ? (
+        <div className="py-8 text-center text-sm text-zinc-500">
+          No deployments yet.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {deployments.slice(0, 4).map(deployment => {
+            const status = deployment.status?.toUpperCase() || 'UNKNOWN'
+
+            return (
+              <div
+                key={deployment.id}
+                className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] p-3"
+              >
+                <div>
+                  <p className="text-sm font-medium">
+                    {deployment.owner}/{deployment.repo}
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Deployment #{deployment.id} · {deployment.branch}
+                  </p>
+                </div>
+
+                <span
+                  className={`text-xs ${
+                    status === 'RUNNING'
+                      ? 'text-emerald-400'
+                      : status === 'FAILED'
+                        ? 'text-red-400'
+                        : 'text-zinc-400'
+                  }`}
+                >
+                  {status}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </section>
+
+    {/* QUICK ACTIONS */}
+    <section className="rounded-xl border border-white/[0.07] bg-[#111114] p-5">
+      <h3 className="text-sm font-semibold">Quick actions</h3>
+
+      <p className="mt-1 text-xs text-zinc-500">
+        Common CloudForge operations
+      </p>
+
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <button
+          onClick={() => setShowModal(true)}
+          className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4 text-left hover:bg-white/[0.05]"
+        >
+          <Plus size={18} className="mb-3 text-violet-400" />
+          <p className="text-sm font-medium">New application</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Connect a GitHub repository
+          </p>
+        </button>
+
+        <button
+          onClick={() => setActive('Containers')}
+          className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4 text-left hover:bg-white/[0.05]"
+        >
+          <Container size={18} className="mb-3 text-violet-400" />
+          <p className="text-sm font-medium">Containers</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Manage deployed workloads
+          </p>
+        </button>
+      </div>
+    </section>
+
+  </div>
+)}
 
           {/* DEPLOYMENTS PAGE */}
           {active === 'Deployments' && (
@@ -492,10 +628,238 @@ function App() {
               )}
             </section>
           )}
+          {/* CONTAINERS PAGE */}
+{active === 'Containers' && (
+  <section className="rounded-xl border border-white/[0.07] bg-[#111114] p-5">
+    <div className="mb-6 flex items-center justify-between">
+      <div>
+        <h3 className="text-sm font-semibold">Containers</h3>
+        <p className="mt-1 text-xs text-zinc-500">
+          Manage Docker workloads deployed through CloudForge
+        </p>
+      </div>
 
+      <button
+        onClick={loadDeployments}
+        className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-400 hover:bg-white/5"
+      >
+        <RefreshCw size={14} />
+        Refresh
+      </button>
+    </div>
+
+    {deploymentsLoading ? (
+      <div className="py-12 text-center text-sm text-zinc-500">
+        Loading containers...
+      </div>
+    ) : deploymentsError ? (
+      <div className="py-12 text-center text-sm text-red-400">
+        {deploymentsError}
+      </div>
+    ) : deployments.filter(d => d.container_id).length === 0 ? (
+      <div className="py-12 text-center">
+        <Container size={30} className="mx-auto mb-3 text-zinc-600" />
+        <p className="text-sm font-medium">No containers found</p>
+        <p className="mt-1 text-xs text-zinc-500">
+          Deploy an application to create a container.
+        </p>
+      </div>
+    ) : (
+      <div className="space-y-3">
+        {deployments
+          .filter(deployment => deployment.container_id)
+          .map(deployment => {
+            const status = deployment.status?.toUpperCase() || 'UNKNOWN'
+            const running = status === 'RUNNING'
+
+            return (
+              <div
+                key={deployment.id}
+                className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-500/10">
+                      <Container size={18} className="text-violet-400" />
+                    </div>
+
+                    <div>
+                      <p className="text-sm font-medium">
+                        {deployment.owner}/{deployment.repo}
+                      </p>
+
+                      <p className="mt-1 font-mono text-xs text-zinc-500">
+                        {deployment.container_id.slice(0, 12)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[10px] ${
+                      running
+                        ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
+                        : 'border-white/10 bg-white/5 text-zinc-400'
+                    }`}
+                  >
+                    {status}
+                  </span>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-5 text-xs text-zinc-500">
+                  <span>Host port: {deployment.host_port ?? '—'}</span>
+                  <span>Container port: {deployment.container_port ?? '—'}</span>
+                  <span>Branch: {deployment.branch}</span>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {running ? (
+                    <button
+                      onClick={() => stopDeployment(deployment.id)}
+                      className="rounded-lg border border-white/10 px-3 py-2 text-xs hover:bg-white/5"
+                    >
+                      Stop
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => restartDeployment(deployment.id)}
+                      className="rounded-lg bg-violet-600 px-3 py-2 text-xs font-medium hover:bg-violet-500"
+                    >
+                      Restart
+                    </button>
+                  )}
+
+                  <button
+                    onClick={() => openDeploymentLogs(deployment.id)}
+                    className="rounded-lg border border-white/10 px-3 py-2 text-xs hover:bg-white/5"
+                  >
+                    View logs
+                  </button>
+
+                  <button
+                    onClick={() => refreshDeploymentStatus(deployment.id)}
+                    className="rounded-lg border border-white/10 px-3 py-2 text-xs hover:bg-white/5"
+                  >
+                    Refresh status
+                  </button>
+
+                  {running && deployment.deployment_url && (
+                    <a
+                      href={deployment.deployment_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs hover:bg-white/5"
+                    >
+                      Open app
+                      <ExternalLink size={12} />
+                    </a>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+      </div>
+    )}
+  </section>
+)}
+{/* SETTINGS PAGE */}
+{active === 'Settings' && (
+  <div className="space-y-4">
+
+    <section className="rounded-xl border border-white/[0.07] bg-[#111114] p-5">
+      <h3 className="text-sm font-semibold">General</h3>
+      <p className="mt-1 text-xs text-zinc-500">
+        CloudForge workspace configuration
+      </p>
+
+      <div className="mt-5 divide-y divide-white/[0.07]">
+        <div className="flex items-center justify-between py-4">
+          <div>
+            <p className="text-sm font-medium">Workspace</p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Current CloudForge workspace
+            </p>
+          </div>
+
+          <span className="text-sm text-zinc-400">
+            CloudForge Workspace
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between py-4">
+          <div>
+            <p className="text-sm font-medium">Default branch</p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Default branch used when registering repositories
+            </p>
+          </div>
+
+          <span className="rounded-lg border border-white/10 px-3 py-2 text-xs">
+            main
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <section className="rounded-xl border border-white/[0.07] bg-[#111114] p-5">
+      <h3 className="text-sm font-semibold">API connection</h3>
+
+      <p className="mt-1 text-xs text-zinc-500">
+        Backend service used by the CloudForge dashboard
+      </p>
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
+        <div>
+          <p className="text-sm font-medium">CloudForge API</p>
+          <p className="mt-1 font-mono text-xs text-zinc-500">
+            {API}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span
+            className={`h-2 w-2 rounded-full ${
+              error ? 'bg-red-400' : 'bg-emerald-400'
+            }`}
+          />
+
+          <span
+            className={`text-xs ${
+              error ? 'text-red-400' : 'text-emerald-400'
+            }`}
+          >
+            {error ? 'Disconnected' : 'Connected'}
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <section className="rounded-xl border border-white/[0.07] bg-[#111114] p-5">
+      <h3 className="text-sm font-semibold">Infrastructure</h3>
+
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
+          <Server size={18} className="mb-3 text-violet-400" />
+          <p className="text-sm font-medium">Docker</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Container runtime
+          </p>
+        </div>
+
+        <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
+          <GitBranch size={18} className="mb-3 text-violet-400" />
+          <p className="text-sm font-medium">GitHub</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Source control integration
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+)}
           {/* APPLICATION LIST */}
-          {active !== 'Deployments' && (
-          <section className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#111114]">
+          {active === 'Applications' && (
+            <section className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#111114]">
 
             <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
               <div>
@@ -676,128 +1040,166 @@ function App() {
         </div>
       )}
 
-      {/* DEPLOYMENT PROGRESS MODAL */}
-      {deployingApp && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#111114] shadow-2xl">
+      
+{/* DEPLOYMENT PROGRESS MODAL */}
+{deployingApp && (
+  <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#111114] shadow-2xl">
 
-            <div className="flex items-center justify-between border-b border-white/[0.07] px-6 py-5">
-              <div>
-                <h2 className="text-base font-semibold">
-                  Deploy application
-                </h2>
-                <p className="mt-1 text-xs text-zinc-500">
-                  {deployingApp.owner}/{deployingApp.repo}
-                </p>
-              </div>
-
-              <button
-                onClick={closeDeployModal}
-                disabled={!deployResult && !deployError}
-                className="text-zinc-500 hover:text-white disabled:opacity-30"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="space-y-5 p-6">
-
-              {[
-                'Cloning GitHub repository...',
-                'Building Docker image...',
-                `Starting container on port ${hostPort}...`,
-              ].map((step, index) => {
-                
-                return (
-                  <div key={step} className="flex items-center gap-3">
-                    {complete ? (
-                      <CheckCircle2 size={19} className="text-emerald-400" />
-                    ) : failed && index === 0 ? (
-                      <AlertCircle size={19} className="text-red-400" />
-                    ) : (
-                      <Loader2 size={19} className="animate-spin text-violet-400" />
-                    )}
-
-                    <span className={`text-sm ${
-                      complete ? 'text-emerald-300' : 'text-zinc-400'
-                    }`}>
-                      {step}
-                    </span>
-                  </div>
-                )
-              })}
-
-              {!deployError && !deployResult && (
-                <div className="rounded-lg border border-violet-500/20 bg-violet-500/10 p-4">
-                  <p className="text-sm text-violet-200">{deployStep}</p>
-                  <p className="mt-1 text-xs text-zinc-500">
-                    Please keep this window open while CloudForge deploys your application.
-                  </p>
-                </div>
-              )}
-
-              {deployError && (
-                <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-4">
-                  <p className="text-sm font-medium text-red-300">
-                    Deployment failed
-                  </p>
-                  <p className="mt-2 break-words text-xs text-red-200">
-                    {deployError}
-                  </p>
-                </div>
-              )}
-
-              {deployResult && (
-                <div className="space-y-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4">
-                  <div className="flex items-center gap-2 text-emerald-300">
-                    <CheckCircle2 size={18} />
-                    <span className="text-sm font-semibold">
-                      Application is LIVE!
-                    </span>
-                  </div>
-
-                  <div>
-                    <p className="text-xs text-zinc-500">Deployment URL</p>
-                    <a
-                      href={deployResult.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-1 inline-flex items-center gap-2 break-all text-sm text-emerald-300 hover:underline"
-                    >
-                      {deployResult.url}
-                      <ExternalLink size={14} />
-                    </a>
-                  </div>
-
-                  <div className="border-t border-emerald-500/10 pt-3 text-xs text-zinc-400">
-                    <p>Deployment ID: {deployResult.deploymentId}</p>
-                    <p className="mt-1">Host port: {deployResult.port}</p>
-                    <p className="mt-1 break-all">
-                      Image: {deployResult.imageName}
-                    </p>
-                    <p className="mt-1 break-all">
-                      Container: {deployResult.containerId}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {(deployResult || deployError) && (
-                <div className="flex justify-end border-t border-white/[0.07] pt-4">
-                  <button
-                    onClick={closeDeployModal}
-                    className="rounded-lg bg-violet-600 px-5 py-2.5 text-xs font-semibold hover:bg-violet-500"
-                  >
-                    Close
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+      {/* Modal Header */}
+      <div className="flex items-center justify-between border-b border-white/[0.07] px-6 py-5">
+        <div>
+          <h2 className="text-base font-semibold">
+            Deploy application
+          </h2>
+          <p className="mt-1 text-xs text-zinc-500">
+            {deployingApp.owner}/{deployingApp.repo}
+          </p>
         </div>
-      )}
+
+        <button
+          onClick={closeDeployModal}
+          disabled={!deployResult && !deployError}
+          className="text-zinc-500 hover:text-white disabled:opacity-30"
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      {/* Deployment Progress */}
+      <div className="space-y-5 p-6">
+
+        {[
+          'Cloning GitHub repository...',
+          'Building Docker image...',
+          `Starting container on port ${hostPort}...`,
+        ].map((step, index) => {
+
+          const complete = deployStage > index;
+          const failed = !!deployError && deployStage === index;
+          const current = deployStage === index && !deployError && !deployResult;
+
+          return (
+            <div key={step} className="flex items-center gap-3">
+
+              {complete ? (
+                <CheckCircle2
+                  size={20}
+                  className="shrink-0 text-emerald-400"
+                />
+              ) : failed ? (
+                <AlertCircle
+                  size={20}
+                  className="shrink-0 text-red-400"
+                />
+              ) : current ? (
+                <Loader2
+                  size={20}
+                  className="shrink-0 animate-spin text-violet-400"
+                />
+              ) : (
+                <div className="h-5 w-5 shrink-0 rounded-full border-2 border-zinc-700" />
+              )}
+
+              <span
+                className={`text-sm ${
+                  complete
+                    ? 'text-emerald-300'
+                    : failed
+                      ? 'text-red-300'
+                      : current
+                        ? 'text-violet-300'
+                        : 'text-zinc-500'
+                }`}
+              >
+                {step}
+                {failed && ' - Failed'}
+              </span>
+
+            </div>
+          );
+        })}
+
+        {/* Current Deployment Status */}
+        {!deployError && !deployResult && (
+          <div className="rounded-lg border border-violet-500/20 bg-violet-500/10 p-4">
+            <p className="text-sm text-violet-200">
+              {deployStep}
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Please keep this window open while CloudForge deploys your application.
+            </p>
+          </div>
+        )}
+
+        {/* Deployment Error */}
+        {deployError && (
+          <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-4">
+            <p className="text-sm font-medium text-red-300">
+              Deployment failed
+            </p>
+            <p className="mt-2 break-words text-xs text-red-200">
+              {deployError}
+            </p>
+          </div>
+        )}
+
+        {/* Deployment Success */}
+        {deployResult && (
+          <div className="space-y-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4">
+
+            <div className="flex items-center gap-2 text-emerald-300">
+              <CheckCircle2 size={18} />
+              <span className="text-sm font-semibold">
+                Application is LIVE!
+              </span>
+            </div>
+
+            <div>
+              <p className="text-xs text-zinc-500">
+                Deployment URL
+              </p>
+              <a
+                href={deployResult.url}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 inline-flex items-center gap-2 break-all text-sm text-emerald-300 hover:underline"
+              >
+                {deployResult.url}
+                <ExternalLink size={14} />
+              </a>
+            </div>
+
+            <div className="border-t border-emerald-500/10 pt-3 text-xs text-zinc-400">
+              <p>Deployment ID: {deployResult.deploymentId}</p>
+              <p className="mt-1">Host port: {deployResult.port}</p>
+              <p className="mt-1 break-all">
+                Image: {deployResult.imageName}
+              </p>
+              <p className="mt-1 break-all">
+                Container: {deployResult.containerId}
+              </p>
+            </div>
+
+          </div>
+        )}
+
+        {/* Close Button */}
+        {(deployResult || deployError) && (
+          <div className="flex justify-end border-t border-white/[0.07] pt-4">
+            <button
+              onClick={closeDeployModal}
+              className="rounded-lg bg-violet-600 px-5 py-2.5 text-xs font-semibold hover:bg-violet-500"
+            >
+              Close
+            </button>
+          </div>
+        )}
+
+      </div>
     </div>
-  )
-}
+  </div>
+)}
+
 
 export default App
