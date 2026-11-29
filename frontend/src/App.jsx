@@ -324,13 +324,13 @@ if (selectedPort > 65535) {
   }
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100">
+    <div className="min-h-screen bg-[#07111f] text-zinc-100">
 
       {/* SIDEBAR */}
-      <aside className="fixed inset-y-0 left-0 z-20 flex w-64 flex-col border-r border-white/[0.07] bg-[#0c0c0f]">
+      <aside className="fixed inset-y-0 left-0 z-20 flex w-64 flex-col border-r border-white/[0.07] bg-[#091525]">
 
         <div className="flex h-[72px] items-center gap-3 border-b border-white/[0.07] px-6">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600 shadow-lg shadow-violet-900/30">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500 shadow-lg shadow-violet-900/30">
             <Cloud size={21} />
           </div>
           <div>
@@ -358,7 +358,7 @@ if (selectedPort > 65535) {
                       onClick={() => setActive(item.name)}
                       className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
                         active === item.name
-                          ? 'bg-violet-500/10 text-violet-300'
+                          ? 'bg-cyan-400/10 text-cyan-300'
                           : 'text-zinc-400 hover:bg-white/[0.04] hover:text-white'
                       }`}
                     >
@@ -387,7 +387,7 @@ if (selectedPort > 65535) {
           </button>
 
           <div className="mt-4 flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-violet-500/15 text-xs font-semibold text-violet-300">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-violet-500/15 text-xs font-semibold text-cyan-300">
               CF
             </div>
             <div>
@@ -419,7 +419,7 @@ if (selectedPort > 65535) {
 
             <button
               onClick={() => setShowModal(true)}
-              className="flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-xs font-semibold hover:bg-violet-500"
+              className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-cyan-400 to-blue-500 px-5 py-2.5 text-xs font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 hover:shadow-cyan-400/40"
             >
               <Plus size={15} /> New application
             </button>
@@ -430,7 +430,7 @@ if (selectedPort > 65535) {
 
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <div className="mb-2 flex items-center gap-2 text-xs text-violet-300">
+              <div className="mb-2 flex items-center gap-2 text-xs text-cyan-300">
                 <Zap size={14} /> YOUR DEPLOYMENT WORKSPACE
               </div>
 
@@ -451,6 +451,112 @@ if (selectedPort > 65535) {
             </div>
           </div>
 
+{/* FUTURISTIC CLOUD HERO */}
+{active === 'Dashboard' && (
+  <section className="relative mb-8 overflow-hidden rounded-2xl border border-cyan-400/15 bg-gradient-to-br from-[#0c2638] via-[#0b1c30] to-[#10182c] p-6 md:p-8">
+
+    {/* Background glow */}
+    <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl" />
+    <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-blue-500/10 blur-3xl" />
+
+    <div className="relative z-10 grid items-center gap-8 lg:grid-cols-2">
+
+      {/* Left content */}
+      <div>
+        <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1.5 text-[10px] font-semibold tracking-widest text-cyan-300">
+          <Zap size={13} />
+          CLOUD DEPLOYMENT ENGINE
+        </div>
+
+        <h2 className="max-w-lg text-3xl font-bold leading-tight tracking-tight md:text-4xl">
+          From code to cloud.
+          <span className="block text-cyan-300">
+            One seamless workflow.
+          </span>
+        </h2>
+
+        <p className="mt-4 max-w-md text-sm leading-6 text-slate-400">
+          Connect your GitHub repository, build Docker images
+          and deploy applications with your own cloud workspace.
+        </p>
+
+        <button
+          onClick={() => setShowModal(true)}
+          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-cyan-400 to-blue-500 px-5 py-3 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 hover:shadow-cyan-400/40"
+        >
+          <Plus size={17} />
+          Start a deployment
+        </button>
+      </div>
+
+      {/* Right deployment illustration */}
+      <div className="relative flex min-h-[250px] items-center justify-center">
+
+        <div className="absolute h-52 w-52 rounded-full border border-cyan-400/10" />
+        <div className="absolute h-40 w-40 rounded-full border border-cyan-400/15" />
+
+        <div className="relative z-10 flex h-28 w-28 items-center justify-center rounded-3xl border border-cyan-300/30 bg-cyan-400/10 shadow-[0_0_55px_rgba(32,217,210,0.18)]">
+          <Cloud size={58} className="text-cyan-300" />
+        </div>
+
+        <div className="absolute left-0 top-5 rounded-xl border border-white/10 bg-[#10263b]/90 p-3 shadow-xl">
+          <GitBranch size={23} className="text-cyan-300" />
+          <p className="mt-2 text-[10px] font-medium text-slate-300">
+            Source code
+          </p>
+        </div>
+
+        <div className="absolute right-0 top-5 rounded-xl border border-white/10 bg-[#10263b]/90 p-3 shadow-xl">
+          <Container size={23} className="text-blue-300" />
+          <p className="mt-2 text-[10px] font-medium text-slate-300">
+            Docker
+          </p>
+        </div>
+
+        <div className="absolute bottom-3 rounded-xl border border-emerald-400/20 bg-[#102b2c]/90 px-5 py-3 shadow-xl">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 size={18} className="text-emerald-400" />
+            <span className="text-xs font-semibold text-emerald-300">
+              Deployment ready
+            </span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    {/* Workflow steps */}
+    <div className="relative z-10 mt-8 grid grid-cols-2 gap-3 border-t border-white/10 pt-5 sm:grid-cols-4">
+      {[
+        { name: 'Connect', icon: GitBranch },
+        { name: 'Build', icon: Code2 },
+        { name: 'Containerize', icon: Container },
+        { name: 'Deploy', icon: Rocket },
+      ].map((item, index) => {
+        const Icon = item.icon
+
+        return (
+          <div key={item.name} className="flex items-center gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-400/15 bg-cyan-400/10">
+              <Icon size={17} className="text-cyan-300" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-slate-200">
+                {item.name}
+              </p>
+              <p className="text-[10px] text-slate-500">
+                Step 0{index + 1}
+              </p>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+
+  </section>
+)}
+
+
           {successMessage && (
             <div className="mb-5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
               {successMessage}
@@ -469,13 +575,19 @@ if (selectedPort > 65535) {
               return (
                 <div
                   key={card.label}
-                  className="rounded-xl border border-white/[0.07] bg-[#111114] p-5"
+                  className="group relative overflow-hidden rounded-2xl border border-cyan-400/15 bg-gradient-to-br from-[#10283b] to-[#0b1727] p-5 shadow-lg shadow-black/20 transition duration-300 hover:-translate-y-1 hover:border-cyan-300/30 hover:shadow-cyan-500/10"
                 >
-                  <div className="mb-5 flex items-center justify-between">
+                  <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-cyan-400/10 blur-2xl transition group-hover:bg-cyan-400/20" />
+                 <div className="relative z-10 mb-5 flex items-center justify-between">
                     <span className="text-sm text-zinc-500">{card.label}</span>
-                    <Icon size={17} className="text-zinc-500" />
+                    <Icon
+  size={20}
+  className="text-cyan-300 transition group-hover:scale-110"
+/>
                   </div>
-                  <p className="text-2xl font-semibold">{card.value}</p>
+          <p className="relative z-10 text-3xl font-bold tracking-tight text-cyan-300">
+  {card.value}
+</p>
                 </div>
               )
             })}
@@ -495,7 +607,7 @@ if (selectedPort > 65535) {
 
         <button
           onClick={() => setActive('Deployments')}
-          className="text-xs text-violet-400 hover:text-violet-300"
+          className="text-xs text-cyan-400 hover:text-cyan-300"
         >
           View all
         </button>
@@ -555,7 +667,7 @@ if (selectedPort > 65535) {
           onClick={() => setShowModal(true)}
           className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4 text-left hover:bg-white/[0.05]"
         >
-          <Plus size={18} className="mb-3 text-violet-400" />
+          <Plus size={18} className="mb-3 text-cyan-400" />
           <p className="text-sm font-medium">New application</p>
           <p className="mt-1 text-xs text-zinc-500">
             Connect a GitHub repository
@@ -566,7 +678,7 @@ if (selectedPort > 65535) {
           onClick={() => setActive('Containers')}
           className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4 text-left hover:bg-white/[0.05]"
         >
-          <Container size={18} className="mb-3 text-violet-400" />
+          <Container size={18} className="mb-3 text-cyan-400" />
           <p className="text-sm font-medium">Containers</p>
           <p className="mt-1 text-xs text-zinc-500">
             Manage deployed workloads
@@ -616,7 +728,7 @@ if (selectedPort > 65535) {
                           <span>Container: {deployment.container_id ? deployment.container_id.slice(0, 12) : '—'}</span>
                         </div>
                         <div className="mt-4 flex flex-wrap gap-2">
-                          {deployment.deployment_url && isRunning && <a href={deployment.deployment_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-3 py-2 text-xs font-medium text-white hover:bg-violet-500">Open app <ExternalLink size={12} /></a>}
+                          {deployment.deployment_url && isRunning && <a href={deployment.deployment_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-cyan-500 px-3 py-2 text-xs font-medium text-white hover:bg-cyan-400">Open app <ExternalLink size={12} /></a>}
                           {isRunning ? <button onClick={() => stopDeployment(deployment.id)} className="rounded-lg border border-white/10 px-3 py-2 text-xs hover:bg-white/5">Stop</button> : deployment.container_id ? <button onClick={() => restartDeployment(deployment.id)} className="rounded-lg border border-white/10 px-3 py-2 text-xs hover:bg-white/5">Restart</button> : null}
                           <button onClick={() => refreshDeploymentStatus(deployment.id)} className="rounded-lg border border-white/10 px-3 py-2 text-xs hover:bg-white/5">Refresh status</button>
                           {deployment.container_id && <button onClick={() => openDeploymentLogs(deployment.id)} className="rounded-lg border border-white/10 px-3 py-2 text-xs hover:bg-white/5">View logs</button>}
@@ -679,8 +791,8 @@ if (selectedPort > 65535) {
               >
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-500/10">
-                      <Container size={18} className="text-violet-400" />
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-400/10">
+                      <Container size={18} className="text-cyan-400" />
                     </div>
 
                     <div>
@@ -722,7 +834,7 @@ if (selectedPort > 65535) {
                   ) : (
                     <button
                       onClick={() => restartDeployment(deployment.id)}
-                      className="rounded-lg bg-violet-600 px-3 py-2 text-xs font-medium hover:bg-violet-500"
+                      className="rounded-lg bg-cyan-500 px-3 py-2 text-xs font-medium hover:bg-cyan-400"
                     >
                       Restart
                     </button>
@@ -838,7 +950,7 @@ if (selectedPort > 65535) {
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
-          <Server size={18} className="mb-3 text-violet-400" />
+          <Server size={18} className="mb-3 text-cyan-400" />
           <p className="text-sm font-medium">Docker</p>
           <p className="mt-1 text-xs text-zinc-500">
             Container runtime
@@ -846,7 +958,7 @@ if (selectedPort > 65535) {
         </div>
 
         <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
-          <GitBranch size={18} className="mb-3 text-violet-400" />
+          <GitBranch size={18} className="mb-3 text-cyan-400" />
           <p className="text-sm font-medium">GitHub</p>
           <p className="mt-1 text-xs text-zinc-500">
             Source control integration
@@ -940,7 +1052,7 @@ if (selectedPort > 65535) {
                         <button
                           onClick={() => deployApplication(app)}
                           disabled={!!deployingApp}
-                          className="flex items-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-40"
+                          className="flex items-center gap-2 rounded-lg bg-cyan-500 px-3 py-2 text-xs font-semibold hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <Rocket size={13} />
                           {deployment ? 'Redeploy' : 'Deploy'}
@@ -996,7 +1108,7 @@ if (selectedPort > 65535) {
                   value={repoUrl}
                   onChange={e => setRepoUrl(e.target.value)}
                   placeholder="https://github.com/username/repository"
-                  className="w-full rounded-lg border border-white/10 bg-[#09090b] px-4 py-3 text-sm outline-none focus:border-violet-500"
+                  className="w-full rounded-lg border border-white/10 bg-[#07111f] px-4 py-3 text-sm outline-none focus:border-violet-500"
                 />
               </div>
 
@@ -1008,7 +1120,7 @@ if (selectedPort > 65535) {
                   required
                   value={branch}
                   onChange={e => setBranch(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-[#09090b] px-4 py-3 text-sm outline-none focus:border-violet-500"
+                  className="w-full rounded-lg border border-white/10 bg-[#07111f] px-4 py-3 text-sm outline-none focus:border-violet-500"
                 />
               </div>
 
@@ -1030,7 +1142,7 @@ if (selectedPort > 65535) {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-lg bg-violet-600 px-5 py-2.5 text-xs font-semibold disabled:opacity-50"
+                  className="rounded-lg bg-cyan-500 px-5 py-2.5 text-xs font-semibold disabled:opacity-50"
                 >
                   {submitting ? 'Registering...' : 'Register application'}
                 </button>
@@ -1095,7 +1207,7 @@ if (selectedPort > 65535) {
               ) : current ? (
                 <Loader2
                   size={20}
-                  className="shrink-0 animate-spin text-violet-400"
+                  className="shrink-0 animate-spin text-cyan-400"
                 />
               ) : (
                 <div className="h-5 w-5 shrink-0 rounded-full border-2 border-zinc-700" />
@@ -1108,7 +1220,7 @@ if (selectedPort > 65535) {
                     : failed
                       ? 'text-red-300'
                       : current
-                        ? 'text-violet-300'
+                        ? 'text-cyan-300'
                         : 'text-zinc-500'
                 }`}
               >
@@ -1122,8 +1234,8 @@ if (selectedPort > 65535) {
 
         {/* Current Deployment Status */}
         {!deployError && !deployResult && (
-          <div className="rounded-lg border border-violet-500/20 bg-violet-500/10 p-4">
-            <p className="text-sm text-violet-200">
+          <div className="rounded-lg border border-cyan-400/20 bg-cyan-400/10 p-4">
+            <p className="text-sm text-cyan-200">
               {deployStep}
             </p>
             <p className="mt-1 text-xs text-zinc-500">
@@ -1189,17 +1301,21 @@ if (selectedPort > 65535) {
           <div className="flex justify-end border-t border-white/[0.07] pt-4">
             <button
               onClick={closeDeployModal}
-              className="rounded-lg bg-violet-600 px-5 py-2.5 text-xs font-semibold hover:bg-violet-500"
+              className="rounded-lg bg-cyan-500 px-5 py-2.5 text-xs font-semibold hover:bg-cyan-400"
             >
               Close
             </button>
           </div>
         )}
 
+     
       </div>
     </div>
   </div>
 )}
 
+    </div>
+  )
+}
 
 export default App
