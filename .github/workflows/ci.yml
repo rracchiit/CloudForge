@@ -86,9 +86,25 @@ jobs:
           npm config get package-lock
           npm config get package-lock-only
 
+      - name: Inspect frontend lockfile
+        working-directory: frontend
+        run: |
+          echo "Working directory:"
+          pwd
+
+          echo "Lockfile details:"
+          ls -l package-lock.json
+          head -n 12 package-lock.json
+
+          echo "Validate JSON:"
+          node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package-lock.json','utf8')); console.log('lockfileVersion:', p.lockfileVersion); console.log('packages exists:', !!p.packages);"
+
+          echo "NPM configuration:"
+          npm config list
+
       - name: Install frontend dependencies
         working-directory: frontend
-        run: npm ci
+        run: npm ci --verbose
 
       - name: Build frontend
         working-directory: frontend
